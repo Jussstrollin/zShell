@@ -249,7 +249,6 @@ pub const Parser = struct {
         if (quote != .none) return FlattenError.MalformedDumbTokens;
 
         const result = try content.toOwnedSlice(self.allocator);
-        try self.logger.debug("flattened : [{s}]", .{result});
 
         return .{ .content = result, .flags = flags };
     }
@@ -456,8 +455,6 @@ pub const Parser = struct {
     /// parses a formattedLine to a slice of DumbToken
     /// ==============================================
     pub fn DumbParse(self: *const Parser, formattedLine: []const u8) ![]DumbToken {
-        try self.logger.debug("Parsing : [{s}]", .{formattedLine});
-
         var dumbTokens = std.ArrayList(DumbToken).empty;
         var acc = std.ArrayList(u8).empty;
 
@@ -470,7 +467,6 @@ pub const Parser = struct {
 
                 if (acc.items.len != 0) {
                     const content = try acc.toOwnedSlice(self.allocator);
-                    try self.logger.debug("saving a string.. : {s}", .{content});
                     try dumbTokens.append(self.allocator,
                         .{
                             .content = content,
@@ -500,7 +496,6 @@ pub const Parser = struct {
 
         if (acc.items.len != 0) {
             const content = try acc.toOwnedSlice(self.allocator);
-            try self.logger.debug("saving an EOL string : {s}", .{content});
             try dumbTokens.append(self.allocator,
                 .{
                     .content = content,

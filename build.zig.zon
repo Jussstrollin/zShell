@@ -1,6 +1,6 @@
 .{
     .name = .zshell,
-    .version = "0.1.0",
+    .version = "0.1.1",
     .dependencies = .{
         .logger = .{
             .url = "git+https://github.com/Jussstrollin/zLogger?ref=0.2.2#689280a87bc998847d259bad3be3c4f2f15651f6",
@@ -11,6 +11,7 @@
     .minimum_zig_version = "0.17.0",
     .paths = .{
         "build.zig",
+        "build.zig.zon",
         "src/zshell.zig",
     },
 }

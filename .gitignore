@@ -1,0 +1,5 @@
+zig-out/
+zig-pkg/
+logout.log
+z
+.zig-cache

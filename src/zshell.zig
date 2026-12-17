@@ -21,15 +21,11 @@ pub const Shell = struct {
     logger:          lgr.Handle,
     parser:          Parser,
 
-    // last captured streams, freed on the next sh() or end()
-    last_stdout:     ?[]u8 = null,
-    last_stderr:     ?[]u8 = null,
-
     pub fn init(
         ioInstance:     std.Io,
         environment:    std.process.Environ,
         workingDir:     std.Io.Dir,
-        allocator:      std.mem.Allocator,
+        arena:          *std.heap.ArenaAllocator,
         logger:         lgr.Handle,
     ) !*Shell {
         const s = try std.heap.page_allocator.create(Shell);
@@ -39,16 +35,14 @@ pub const Shell = struct {
             .io          = ioInstance,
             .environ     = environment,
             .cwd         = workingDir,
-            .allocator   = allocator,
+            .allocator   = arena.allocator(),
             .logger      = logger,
-            .parser      = Parser{ .allocator = allocator, .logger = logger },
+            .parser      = Parser{ .allocator = arena.allocator(), .logger = logger },
         };
         return s;
     }
 
     pub fn end(self: *Shell) void {
-        if (self.last_stdout) |p| self.allocator.free(p);
-        if (self.last_stderr) |p| self.allocator.free(p);
         std.heap.page_allocator.destroy(self);
     }
 
@@ -56,7 +50,7 @@ pub const Shell = struct {
     pub const Handle = struct {
         s: *Shell,
 
-        pub fn sh(self: Handle, comptime fmt: []const u8, args: anytype, options: ShOptions) !std.process.RunResult {
+        pub fn sh(self: Handle, comptime fmt: []const u8, args: anytype, options: ShOptions) !ShellResult {
             return self.s.sh(fmt, args, options);
         }
     };
@@ -71,20 +65,44 @@ pub const Shell = struct {
         stderr: std.process.SpawnOptions.StdIo = .inherit,
     };
 
-    /// Runs a command line through parse -> flatten -> expand -> spawn.
-    /// Returns proc.run-shaped result: { term, stdout, stderr }.
-    /// Streams set to .inherit produce empty slices in the result.
-    /// Each call frees the buffers returned by the previous call.
-    pub fn sh(self: *Shell, comptime fmt: []const u8, args: anytype, options: ShOptions) !std.process.RunResult {
-        if (self.last_stdout) |p| self.allocator.free(p);
-        if (self.last_stderr) |p| self.allocator.free(p);
-        self.last_stdout = null;
-        self.last_stderr = null;
+    /// Result of a sh() call. terminalResult carries the exit status
+    /// (exited code / signal / stopped); stdout/stderr are caller-owned
+    /// slices — empty when the stream was set to .inherit.
+    pub const ShellResult = struct {
+        terminalResult:     std.process.Child.Term,
+        stdout:             []const u8,
+        stderr:             []const u8,
 
+        pub fn isSuccess(self: *const ShellResult) bool {
+            return self.terminalResult.success();
+        }
+
+        pub fn getSignal(self: *const ShellResult) ?std.posix.SIG {
+            return switch (self.terminalResult) {
+                .signal     => |sig| sig,
+                .stopped    => |stoppedsig| stoppedsig,
+                else        => null
+            };
+        }
+
+        pub fn isStopped(self: *const ShellResult) bool {
+            return switch (self.terminalResult) {
+                .stopped    => true,
+                else        => false,
+            };
+        }
+    };
+
+    /// Runs a command line through parse -> flatten -> expand -> spawn.
+    /// Returns ShellResult: terminalResult + captured streams.
+    /// Streams set to .inherit produce empty slices in the result.
+    /// stdout/stderr are allocated with self.allocator — the caller owns them.
+    pub fn sh(self: *Shell, comptime fmt: []const u8, args: anytype, options: ShOptions) !ShellResult {
         const line = try std.fmt.allocPrint(self.allocator, fmt, args);
         const dumb = try self.parser.DumbParse(line);
         const flat = try self.parser.Flatten(dumb);
         const argv = try self.parser.Expand(flat, self.io, self.environ, self.cwd);
+        // TODO: PREFERRABLY GIVE A BETTER ERROR WITH COL
         if (argv.len == 0) return error.EmptyCommand;
 
         var child = try std.process.spawn(self.io, .{
@@ -125,10 +143,7 @@ pub const Shell = struct {
 
         const term = try child.wait(self.io);
 
-        if (stdout_slice.len > 0) self.last_stdout = stdout_slice;
-        if (stderr_slice.len > 0) self.last_stderr = stderr_slice;
-
-        return .{ .term = term, .stdout = stdout_slice, .stderr = stderr_slice };
+        return .{ .terminalResult = term, .stdout = stdout_slice, .stderr = stderr_slice };
     }
 
     fn drain(mr: *std.Io.File.MultiReader) !void {
@@ -145,7 +160,7 @@ pub const Shell = struct {
 /// for all the parsing needs, should output what the user expects as
 /// if they are using a normal terminal
 /// ==================================================================
-pub const Parser = struct {
+const Parser = struct {
     allocator:      std.mem.Allocator,
     logger:         lgr.Handle,
 

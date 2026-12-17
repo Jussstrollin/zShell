@@ -1,6 +1,6 @@
 .{
     .name = .zshell,
-    .version = "0.1.2",
+    .version = "0.2.0",
     .dependencies = .{
         .logger = .{
             .url = "git+https://github.com/Jussstrollin/zLogger?ref=0.2.2#689280a87bc998847d259bad3be3c4f2f15651f6",

@@ -25,7 +25,6 @@ pub fn main(init: std.process.Init) !void {
         init.minimal.environ,
         std.Io.Dir.cwd(),
         init.arena,            // *ArenaAllocator — all sh() allocations die with it
-        logger.handle(),       
     );
     defer shell.end();
 

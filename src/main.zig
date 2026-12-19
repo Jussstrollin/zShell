@@ -29,7 +29,6 @@ pub fn main(init: std.process.Init) !void {
         init.minimal.environ,
         std.Io.Dir.cwd(),
         init.arena,
-        logger.handle(),
     );
     defer shell.end();
     const sh = shell.handle();

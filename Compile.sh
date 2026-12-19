@@ -18,7 +18,7 @@ cd "$HOME/Projects/Zig/zShell/" || exit 1;
 ZigOut="./zig-out/bin/zShellDemo"
 ZigExe="./z"
 
-if gum spin --title="Building.." --show-error -- zig build; then
+if gum spin --title="Building.." --show-error -- zig build -Dlogger; then
     echo "Success!"
 else
     echo -e "failed!"

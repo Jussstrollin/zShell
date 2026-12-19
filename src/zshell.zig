@@ -1,8 +1,5 @@
 const std = @import("std");
 
-const lgr = @import("logger").Logger;
-
-
 /// ==================================================================
 /// Shell : owns a Parser + execution context (io/environ/cwd).
 /// Lifecycle mirrors zLogger: init() -> *Shell, end() releases,
@@ -18,7 +15,6 @@ pub const Shell = struct {
     environ:         std.process.Environ,
     cwd:             std.Io.Dir,
     allocator:       std.mem.Allocator,
-    logger:          lgr.Handle,
     parser:          Parser,
 
     pub fn init(
@@ -26,7 +22,6 @@ pub const Shell = struct {
         environment:    std.process.Environ,
         workingDir:     std.Io.Dir,
         arena:          *std.heap.ArenaAllocator,
-        logger:         lgr.Handle,
     ) !*Shell {
         const s = try std.heap.page_allocator.create(Shell);
         errdefer std.heap.page_allocator.destroy(s);
@@ -36,8 +31,7 @@ pub const Shell = struct {
             .environ     = environment,
             .cwd         = workingDir,
             .allocator   = arena.allocator(),
-            .logger      = logger,
-            .parser      = Parser{ .allocator = arena.allocator(), .logger = logger },
+            .parser      = Parser{ .allocator = arena.allocator() },
         };
         return s;
     }
@@ -162,7 +156,6 @@ pub const Shell = struct {
 /// ==================================================================
 const Parser = struct {
     allocator:      std.mem.Allocator,
-    logger:         lgr.Handle,
 
     pub const ArgFlag = packed struct {
         string: bool            = false, // normal string.
